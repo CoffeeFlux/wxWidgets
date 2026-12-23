@@ -900,6 +900,41 @@ sptr_t ScintillaWX::WndProc(unsigned int iMessage, uptr_t wParam, sptr_t lParam)
                 wxResetTextInput(stc);
             break;
 
+        case SCI_CUT:
+        case SCI_PASTE:
+        case SCI_CLEAR:
+        case SCI_DELETEBACK:
+        case SCI_DELETEBACKNOTLINE:
+        case SCI_DELWORDLEFT:
+        case SCI_DELWORDRIGHT:
+        case SCI_DELWORDRIGHTEND:
+        case SCI_DELLINELEFT:
+        case SCI_DELLINERIGHT:
+        case SCI_LINECUT:
+        case SCI_LINEDELETE:
+        case SCI_LINETRANSPOSE:
+        case SCI_LINEREVERSE:
+        case SCI_LINEDUPLICATE:
+        case SCI_SELECTIONDUPLICATE:
+        case SCI_MOVESELECTEDLINESUP:
+        case SCI_MOVESELECTEDLINESDOWN:
+        case SCI_LOWERCASE:
+        case SCI_UPPERCASE:
+        case SCI_TAB:
+        case SCI_BACKTAB:
+        case SCI_NEWLINE:
+        case SCI_FORMFEED:
+        case SCI_SELECTALL:
+            // These editing commands are normally used by the user, so accept
+            // the text being composed before executing them, similarly to
+            // clicking the window. Leaving the composition active would make
+            // its stored range invalid and rolling it back later would undo
+            // the effect of the command too. Selecting everything doesn't
+            // modify the text, but ending the composition only when executing
+            // the next command would lose the selection.
+            AcceptComposition();
+            break;
+
         case SCI_ADDTEXT:
         case SCI_ADDSTYLEDTEXT:
         case SCI_INSERTTEXT:
@@ -908,6 +943,10 @@ sptr_t ScintillaWX::WndProc(unsigned int iMessage, uptr_t wParam, sptr_t lParam)
         case SCI_REPLACESEL:
         case SCI_REPLACETARGET:
         case SCI_REPLACETARGETRE:
+        case SCI_CONVERTEOLS:
+        case SCI_LINESJOIN:
+        case SCI_LINESSPLIT:
+        case SCI_SETLINEINDENTATION:
         case SCI_UNDO:
         case SCI_REDO:
             // Undo history is linear, so rolling the pre-edit text back
@@ -1455,6 +1494,18 @@ bool ScintillaWX::CommitComposition(const wxString& text)
 
 #endif // __WXGTK__
 
+void ScintillaWX::AcceptComposition()
+{
+    if ( !m_compositionActive )
+        return;
+
+    // Inserting the text resets this flag, but if we're called because of a
+    // key press, it must still be considered as processed.
+    const bool processed = stc->GetLastKeydownProcessed();
+    wxEndTextInput(stc);
+    stc->SetLastKeydownProcessed(processed);
+}
+
 void ScintillaWX::CancelComposition()
 {
     if ( !m_compositionActive )
@@ -1848,6 +1899,11 @@ void ScintillaWX::DoOnIdle(wxIdleEvent& evt) {
 #if wxUSE_DRAG_AND_DROP
 bool ScintillaWX::DoDropText(long x, long y, const wxString& data) {
     SetDragPosition(SelectionPosition(Sci::invalidPosition));
+
+#ifdef wxHAS_TEXT_INPUT_CLIENT
+    // As for the editing commands in WndProc().
+    AcceptComposition();
+#endif
 
     wxString text = wxTextBuffer::Translate(data,
                                             wxConvertEOLMode(pdoc->eolMode));

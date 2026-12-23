@@ -1731,6 +1731,11 @@ gtk_wxwindow_end_preedit(wxWindowGTK* window)
 }
 }
 
+void wxEndTextInput(wxWindow* window)
+{
+    gtk_wxwindow_end_preedit(window);
+}
+
 bool wxWindowGTK::GTKDoInsertTextFromIM(const char* str)
 {
     wxKeyEvent event( wxEVT_CHAR );

@@ -1056,6 +1056,11 @@ static void wxOSXEndTextInput(NSView* view)
     client->UnmarkText();
 }
 
+void wxEndTextInput(wxWindow* window)
+{
+    wxOSXEndTextInput(window->GetHandle());
+}
+
 void wxResetTextInput(wxWindow* window)
 {
     NSView* const view = window->GetHandle();

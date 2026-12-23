@@ -106,6 +106,11 @@ wxTextInputClient* wxFindTextInputClient(const wxWindowBase* window);
 WXDLLIMPEXP_CORE
 void wxResetTextInput(wxWindow* window);
 
+// End the composition in this window in the same way as when clicking it, i.e.
+// normally accepting the text composed so far.
+WXDLLIMPEXP_CORE
+void wxEndTextInput(wxWindow* window);
+
 // Deliver the result of a composition to the window in the same way as text
 // entered without one, i.e. as wxEVT_CHAR events which can be filtered by
 // the application.

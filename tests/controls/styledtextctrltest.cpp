@@ -20,6 +20,7 @@
     #include "wx/app.h"
 #endif // WX_PRECOMP
 
+#include "wx/clipbrd.h"
 #include "wx/platinfo.h"
 #include "wx/stc/stc.h"
 #include "wx/uiaction.h"
@@ -451,6 +452,75 @@ TEST_CASE_METHOD(StcTextInputTestCase,
 #endif // __WXGTK__
 
 #ifdef __WXOSX_COCOA__
+
+TEST_CASE_METHOD(StcTextInputTestCase,
+                 "wxStyledTextCtrl::CocoaCommandsDuringTextInput",
+                 "[wxStyledTextCtrl][ime]")
+{
+    wxTextInputClient* const client = GetTextInputClient();
+    REQUIRE( client );
+
+#if wxUSE_CLIPBOARD
+    {
+        wxClipboardLocker lock;
+        REQUIRE( !!lock );
+        REQUIRE( wxTheClipboard->SetData(new wxTextDataObject("pasted")) );
+    }
+#endif // wxUSE_CLIPBOARD
+
+    // Executing any of these commands while composing text must have the same
+    // effect as doing it after entering the same text normally.
+    for ( int cmd : { wxSTC_CMD_PASTE, wxSTC_CMD_CLEAR, wxSTC_CMD_DELETEBACK,
+                      wxSTC_CMD_DELETEBACKNOTLINE, wxSTC_CMD_DELWORDLEFT,
+                      wxSTC_CMD_DELWORDRIGHT, wxSTC_CMD_DELWORDRIGHTEND,
+                      wxSTC_CMD_DELLINELEFT, wxSTC_CMD_DELLINERIGHT,
+                      wxSTC_CMD_LINETRANSPOSE, wxSTC_CMD_LINEDUPLICATE,
+                      wxSTC_CMD_LINEDELETE,
+                      wxSTC_CMD_MOVESELECTEDLINESUP,
+                      wxSTC_CMD_MOVESELECTEDLINESDOWN,
+                      wxSTC_CMD_TAB, wxSTC_CMD_NEWLINE, wxSTC_CMD_CUT } )
+    {
+        INFO("cmd=" << cmd);
+
+        m_stc->SetText("first\nabcd ef\nlast\n");
+        m_stc->SetEmptySelection(8);
+        m_stc->AddText("X");
+        m_stc->CmdKeyExecute(cmd);
+        const wxString expected = m_stc->GetText();
+
+        m_stc->SetText("first\nabcd ef\nlast\n");
+        m_stc->SetEmptySelection(8);
+        REQUIRE( client->SetMarkedText("X", 0, 1,
+                                       wxTextInputClient::NoPosition, 0) );
+        m_stc->CmdKeyExecute(cmd);
+        CHECK_FALSE( client->HasActiveComposition() );
+
+        client->UnmarkText();
+        CHECK( m_stc->GetText() == expected );
+    }
+
+    // Check that the selection is preserved too.
+    m_stc->SetText("abcd");
+    m_stc->SetEmptySelection(2);
+    REQUIRE( client->SetMarkedText("X", 1, 0,
+                                   wxTextInputClient::NoPosition, 0) );
+    m_stc->SelectAll();
+    CHECK_FALSE( client->HasActiveComposition() );
+    m_stc->Cut();
+    CHECK( m_stc->GetText() == "" );
+
+    // Check that a key executing a command is not handled twice, i.e. that it
+    // doesn't generate wxEVT_CHAR in addition to executing it.
+    m_stc->SetText("abcd");
+    m_stc->SetEmptySelection(2);
+    REQUIRE( client->SetMarkedText("X", 1, 0,
+                                   wxTextInputClient::NoPosition, 0) );
+    wxKeyEvent event(wxEVT_KEY_DOWN);
+    event.SetEventObject(m_stc);
+    event.m_keyCode = WXK_TAB;
+    CHECK( m_stc->ProcessWindowEvent(event) );
+    CHECK( m_stc->GetText() == "abX\tcd" );
+}
 
 TEST_CASE_METHOD(StcTextInputTestCase,
                  "wxStyledTextCtrl::CocoaTextInput",

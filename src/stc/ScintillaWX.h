@@ -280,6 +280,7 @@ private:
     bool                m_committingComposition = false;
 
     bool StartComposition(long replacementStart, long replacementLength);
+    void AcceptComposition();
     void UndoCompositionText();
     void ClearCompositionIndicator();
     Sci::Position InsertCompositionText(const wxString& text,
