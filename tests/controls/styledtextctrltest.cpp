@@ -416,6 +416,13 @@ TEST_CASE_METHOD(StcTextInputTestCase,
     client->CancelComposition();
     CHECK( m_stc->GetText() == "AB" + kanji );
 
+    // This includes deleting the selection replaced by the composition.
+    m_stc->SetSelection(0, 2);
+    REQUIRE( client->UpdateComposition(hiragana, 1) );
+    REQUIRE( client->CommitComposition(kanji) );
+    CHECK( m_stc->GetText() == kanji + kanji );
+    CHECK( *actionsStarted == 3 );
+
     // The result of the composition, but not the text being composed, is
     // inserted using wxEVT_CHAR events which can be used to filter it.
     m_stc->SetText("AB");
@@ -662,6 +669,15 @@ TEST_CASE_METHOD(StcTextInputTestCase,
     CHECK( *actionsStarted == 2 );
     client->CancelComposition();
     CHECK( m_stc->GetText() == "AB" + kanji );
+
+    // This includes deleting the selection replaced by the composition.
+    m_stc->SetSelection(0, 2);
+    REQUIRE( client->SetMarkedText(
+        hiragana, 1, 0, wxTextInputClient::NoPosition, 0) );
+    REQUIRE( client->InsertText(
+        kanji, wxTextInputClient::NoPosition, 0) );
+    CHECK( m_stc->GetText() == kanji + kanji );
+    CHECK( *actionsStarted == 3 );
 
     // The result of the composition, but not the text being composed, is
     // inserted using wxEVT_CHAR events which can be used to filter it.

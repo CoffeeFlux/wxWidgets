@@ -1395,7 +1395,10 @@ bool ScintillaWX::StartComposition(long replacementStart,
     m_compositionStart = insertionPosition;
     m_compositionLength = 0;
     m_compositionActive = true;
-    m_compositionActionStarted = false;
+    // If the selection was deleted, and the application was notified about it,
+    // a new action was already started by this.
+    m_compositionActionStarted = selectionDeletesText &&
+                                    (modEventMask & SC_MOD_DELETETEXT) != 0;
     return true;
 }
 
